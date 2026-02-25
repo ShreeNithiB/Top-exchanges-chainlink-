@@ -1,0 +1,236 @@
+# VaultSentinel Solvency Workflow Specification
+# Chainlink CRE (Cross-Chain Runtime Environment)
+#
+# This workflow runs on Chainlink DON nodes and:
+# 1. Fetches price feeds from Chainlink Data Feeds
+# 2. Reads on-chain wallet balances via EVM read capabilities
+# 3. Computes solvency ratios inside the WASM sandbox
+# 4. Generates alerts for threshold breaches
+# 5. Emits results to a consensus target
+#
+# Compile: cre simulate --workflow ./workflow_spec.yaml --output ./build/solvency.wasm
+
+name: vaultsentinel-solvency-monitor
+version: "1.0.0"
+owner: "0xVAULTSENTINEL_DEPLOYER_ADDRESS"
+
+triggers:
+  - id: cron_trigger
+    ref: "chainlink/cron@1.0.0"
+    config:
+      schedule: "*/10 * * * *"  # Every 10 minutes
+
+  - id: on_demand_trigger
+    ref: "chainlink/on-demand@1.0.0"
+    config:
+      allowed_senders:
+        - "0xVAULTSENTINEL_API_ADDRESS"
+
+actions:
+  # Step 1: Fetch Chainlink Price Feeds
+  - id: fetch_eth_usd
+    ref: "chainlink/price-feeds@1.0.0"
+    inputs:
+      feed_id: "eth-usd"
+      feed_address: "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419"
+      chain_id: 1
+
+  - id: fetch_btc_usd
+    ref: "chainlink/price-feeds@1.0.0"
+    inputs:
+      feed_id: "btc-usd"
+      feed_address: "0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c"
+      chain_id: 1
+
+  - id: fetch_bnb_usd
+    ref: "chainlink/price-feeds@1.0.0"
+    inputs:
+      feed_id: "bnb-usd"
+      feed_address: "0x14e613AC691a42F21B17961Ba18C6311666fC2eE"
+      chain_id: 1
+
+  # Step 2: Query Exchange Wallet Balances (Binance as example)
+  - id: query_binance_eth
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0x28C6c06298d514Db089934071355E5743bf21d60"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  - id: query_binance_eth_2
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0x21a31Ee1afC51d94C2eFcCAa2092aD1028285549"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  - id: query_coinbase_eth
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0x71660c4005BA85c37ccec55d0C4493E66Fe775d3"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  - id: query_coinbase_eth_2
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0x503828976D22510aad0201ac7EC88293211D23Da"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  - id: query_kraken_eth
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0xDA9dfA130Df4dE4673b89022EE50ff26f6EA73Cf"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  - id: query_okx_eth
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0x6cC5F688a315f3dC28A7781717a9A798a59fDA7b"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  - id: query_bybit_eth
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0xf89d7b9c864f589bbF53a82105107622B35EaA40"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  - id: query_gateio_eth
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0x0D0707963952f2fBA59dD06f2b425ace40b492Fe"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  - id: query_kucoin_eth
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0xf16E9B0D03470827A95CDfd0Cb8a8A3b46969B91"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  - id: query_cryptocom_eth
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0x6262998Ced04146fA42253a5C0AF90CA02dfd2A3"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  - id: query_bitget_eth
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0x97b9D2102A9a65A26E1EE82D59e42d1B73B68689"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  - id: query_mexc_eth
+    ref: "chainlink/evm-read@1.0.0"
+    inputs:
+      chain_id: 1
+      address: "0x75e89d5979E4f6Fba9F97c104c2F0AFB3F1dcB88"
+      method: "balance"
+    depends_on:
+      - fetch_eth_usd
+
+  # Step 3: Compute Solvency (runs in WASM sandbox)
+  - id: compute_solvency
+    ref: "chainlink/compute@1.0.0"
+    inputs:
+      binary: "./build/solvency.wasm"
+      config:
+        thresholds:
+          healthy: 1.05
+          warning: 1.00
+          critical: 0.95
+      prices:
+        - "$(fetch_eth_usd.result)"
+        - "$(fetch_btc_usd.result)"
+        - "$(fetch_bnb_usd.result)"
+      balances:
+        binance:
+          - "$(query_binance_eth.result)"
+          - "$(query_binance_eth_2.result)"
+        coinbase:
+          - "$(query_coinbase_eth.result)"
+          - "$(query_coinbase_eth_2.result)"
+        kraken:
+          - "$(query_kraken_eth.result)"
+        okx:
+          - "$(query_okx_eth.result)"
+        bybit:
+          - "$(query_bybit_eth.result)"
+        gateio:
+          - "$(query_gateio_eth.result)"
+        kucoin:
+          - "$(query_kucoin_eth.result)"
+        cryptocom:
+          - "$(query_cryptocom_eth.result)"
+        bitget:
+          - "$(query_bitget_eth.result)"
+        mexc:
+          - "$(query_mexc_eth.result)"
+    depends_on:
+      - fetch_eth_usd
+      - fetch_btc_usd
+      - fetch_bnb_usd
+      - query_binance_eth
+      - query_binance_eth_2
+      - query_coinbase_eth
+      - query_coinbase_eth_2
+      - query_kraken_eth
+      - query_okx_eth
+      - query_bybit_eth
+      - query_gateio_eth
+      - query_kucoin_eth
+      - query_cryptocom_eth
+      - query_bitget_eth
+      - query_mexc_eth
+
+consensus:
+  - id: solvency_consensus
+    ref: "chainlink/offchain-consensus@1.0.0"
+    inputs:
+      observations:
+        - "$(compute_solvency.result)"
+      aggregation_method: "median"
+      min_observations: 3
+    depends_on:
+      - compute_solvency
+
+targets:
+  - id: emit_solvency_report
+    ref: "chainlink/write-target@1.0.0"
+    inputs:
+      report: "$(solvency_consensus.result)"
+      destination:
+        type: "api"
+        url: "$(config.api_endpoint)/api/exchanges"
+        method: "POST"
+    depends_on:
+      - solvency_consensus
